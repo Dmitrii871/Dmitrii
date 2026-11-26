@@ -13,13 +13,14 @@
 testnet: true          # ордера на тестовый контур; данные всегда с основного
 dry_run: true          # бумажный режим: сделки только в журнале
 
-# Пять монет, проверенных историей. Не добавляйте мелочь без прогона tools/trend.py.
+# Шесть монет, проверенных историей. Не добавляйте мелочь без прогона tools/trend.py.
 symbols:
   - BTCUSDT
   - ETHUSDT
   - SOLUSDT
   - XRPUSDT
   - DOGEUSDT
+  - AVAXUSDT        # добавлена 2026-11-26: PF 2.21, 5 из 6 лет в плюсе, 70% прибыли — 2023
 
 category: linear
 leverage: 1            # тренду плечо не нужно: просадки и так до 1.5x позиции
@@ -40,7 +41,7 @@ strategy:
     disaster_stop_pct: 15   # аварийный стоп на бирже — если бот умрёт
 
 risk:
-  max_position_usdt: 175        # BTC 85 + ETH 27 + 3x20, на весь счёт
+  max_position_usdt: 195        # BTC 85 + ETH 27 + 4x20, на весь счёт
   max_daily_loss_usdt: 15       # дневной стоп: ~3% счёта; тренд теряет сериями
   max_loss_streak: 12           # больше худшей исторической серии (9)
   kill_switch_file: ./STOP
