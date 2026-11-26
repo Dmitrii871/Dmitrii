@@ -14,7 +14,8 @@
   лонги обычно платят около того, шорты то получают, то платят;
 - свеча, задевшая и вход и выход, считается против нас.
 
-Запуск:  ./.venv/bin/python3 tools/trend.py
+Запуск:  ./.venv/bin/python3 tools/trend.py [МОНЕТА ...]
+         без аргументов — пять основных; иначе только перечисленные
 """
 from __future__ import annotations
 
@@ -71,7 +72,8 @@ def main() -> int:
     by_year: dict[int, float] = {}
     print(f"Дневные свечи, вся доступная история. Комиссия {FEE_BPS} bp/сторона, "
           f"фандинг {FUNDING_BPS_DAY} bp/день удержания\n")
-    for sym in SYMBOLS:
+    symbols = [a.upper() for a in sys.argv[1:]] or SYMBOLS
+    for sym in symbols:
         try:
             rows = fetch_klines(sym, "D", 3000, testnet=False)
         except Exception as exc:  # noqa: BLE001
