@@ -352,3 +352,47 @@ def test_second_instance_refused(tmp_path):
     # После выхода из блокировки запуск снова разрешён
     with single_instance(str(lock)):
         pass
+
+
+# ------------------------------------------------ отказ биржи не маскируется
+ECHO = ("\nRequest → POST https://api.bybit.com/v5/order/create: "
+        "{'symbol': 'ETHUSDT', 'orderLinkId': 'bot-abc', 'path': '/v5/position/x'}")
+
+
+def test_real_rejection_is_not_reported_as_duplicate():
+    """pybit дописывает к любой ошибке эхо запроса с orderLinkId — это не дубликат."""
+    import pytest
+    ex, http = make()
+
+    def reject(**kw):
+        raise RuntimeError("Permission denied (ErrCode: 10005)" + ECHO)
+
+    http.place_order = reject
+    with pytest.raises(RuntimeError):
+        ex.execute(Action(kind="market", side="Sell", qty=Decimal("0.02")))
+
+
+def test_genuine_duplicate_is_still_recognised():
+    ex, http = make()
+
+    def dup(**kw):
+        raise RuntimeError("OrderLinkedID is duplicate (ErrCode: 110072)" + ECHO)
+
+    http.place_order = dup
+    ex.execute(Action(kind="market", side="Sell", qty=Decimal("0.02")))  # не бросает
+
+
+def test_leverage_error_text_ignores_request_echo(caplog):
+    """Путь /v5/position/ из эха не должен превращать любую ошибку в «есть позиция»."""
+    import logging
+    ex, http = make()
+
+    def fail(method, **kw):
+        raise RuntimeError("Permission denied (ErrCode: 10005)" + ECHO)
+
+    ex._call = fail
+    with caplog.at_level(logging.WARNING):
+        ex.set_leverage(1)
+    text = caplog.text
+    assert "есть открытая позиция" not in text
+    assert "10005" in text

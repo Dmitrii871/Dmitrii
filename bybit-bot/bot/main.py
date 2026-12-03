@@ -232,7 +232,13 @@ def run(cfg: dict, dry_run: bool) -> int:
                         log.warning("%s отклонено: %s | %s",
                                     w.symbol, action.describe(), exc)
                         continue
-                    w.exchange.execute(action)
+                    try:
+                        w.exchange.execute(action)
+                    except FatalExchangeError:
+                        raise
+                    except Exception as exc:  # noqa: BLE001
+                        log.error("%s: ордер не прошёл (%s): %s",
+                                  w.symbol, action.describe(), exc)
 
             if tick % heartbeat_every == 1:
                 delta = float(account.equity) - start_equity

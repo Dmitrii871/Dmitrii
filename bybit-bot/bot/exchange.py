@@ -92,6 +92,16 @@ def quantize(value: Decimal, step: Decimal, mode=ROUND_DOWN) -> Decimal:
     return (value / step).quantize(Decimal(1), rounding=mode) * step
 
 
+def error_core(exc: BaseException) -> str:
+    """Текст ошибки биржи БЕЗ эха запроса, в нижнем регистре.
+
+    pybit дописывает к каждой ошибке «Request → METHOD url: параметры», а там
+    всегда есть orderLinkId и путь вроде /v5/position/... Проверка слов по
+    полному тексту принимала любой отказ за «дубликат» или «открытая позиция».
+    """
+    return str(exc).split("Request →")[0].lower()
+
+
 class Exchange:
     # Значения по умолчанию на уровне класса: объект иногда собирают
     # в обход __init__ (тесты с заглушкой HTTP), и обращение к ним
@@ -260,20 +270,23 @@ class Exchange:
             )
             log.info("Плечо установлено: %sx", leverage)
         except Exception as exc:  # noqa: BLE001
-            msg = str(exc).lower()
+            msg = error_core(exc)
             # "not modified" — значение уже такое, это не ошибка.
             # С открытой позицией Bybit менять плечо не даёт — тоже не повод падать:
             # работаем с тем, что есть, но говорим об этом громко.
             if "not modified" in msg or "110043" in msg:
                 log.info("Плечо уже %sx", leverage)
-            elif "position" in msg or "110026" in msg:
+            elif "110026" in msg or "open position" in msg:
                 log.warning(
                     "Плечо не изменено на %sx: есть открытая позиция. "
                     "Бот продолжит с текущим плечом — закройте позицию и "
                     "перезапустите, если нужно именно %sx.", leverage, leverage,
                 )
             else:
-                raise
+                log.error(
+                    "%s: плечо не изменено на %sx: %s. Бот продолжит с текущим "
+                    "плечом; если это права ключа — пересоздайте ключ.",
+                    self.symbol, leverage, msg.strip())
 
     # ------------------------------------------------------------- состояние
     def market_data(self, interval: str, bars: int = 200) -> MarketData:
@@ -472,14 +485,17 @@ class Exchange:
             log.info("Ордер %s: %s | %s", res.get("orderId", "?"),
                      action.describe(), action.reason)
         except Exception as exc:  # noqa: BLE001
-            msg = str(exc).lower()
+            msg = error_core(exc)
             # PostOnly, который сразу стал бы тейкером, биржа отклоняет — это норма
             if "post only" in msg or "would immediately match" in msg:
                 log.debug("PostOnly отклонён (стал бы тейкером): %s", action.describe())
                 return
-            if "duplicate" in msg or "orderlinkid" in msg:
+            # Дубликат — только по коду/тексту самой ошибки (110072), не по эху запроса
+            if "duplicate" in msg or "110072" in msg:
                 log.info("Ордер уже был принят биржей (дубликат %s) — повтор не нужен", link_id)
                 return
+            log.error("%s: ОРДЕР ОТВЕРГНУТ БИРЖЕЙ: %s | причина биржи: %s",
+                      self.symbol, action.describe(), msg.strip())
             raise
 
     def _place_once(self, params: dict) -> dict:
