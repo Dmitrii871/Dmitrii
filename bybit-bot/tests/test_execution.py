@@ -396,3 +396,26 @@ def test_leverage_error_text_ignores_request_echo(caplog):
     text = caplog.text
     assert "есть открытая позиция" not in text
     assert "10005" in text
+
+
+def test_probe_detects_read_only_key():
+    import pytest
+    ex, _ = make()
+
+    def denied(method, **kw):
+        raise RuntimeError("Permission denied, please check your API key permissions. "
+                           "(ErrCode: 10005)" + ECHO)
+
+    ex._call = denied
+    with pytest.raises(RuntimeError, match="нет права торговать"):
+        ex.probe_trade_permission(1)
+
+
+def test_probe_accepts_not_modified_as_write_access():
+    ex, _ = make()
+
+    def same(method, **kw):
+        raise RuntimeError("leverage not modified (ErrCode: 110043)" + ECHO)
+
+    ex._call = same
+    assert ex.probe_trade_permission(1) == "запись разрешена"

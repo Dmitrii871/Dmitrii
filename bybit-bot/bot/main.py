@@ -108,6 +108,8 @@ def run_check(cfg: dict) -> int:
     step("часы синхронизированы", lambda: f"{lead.check_clock():.0f} мс")
     acc = step("ключи и баланс", lambda: (lambda a: f"капитал {a.equity} USDT, "
                f"свободно {a.available} USDT")(lead.account()))
+    step("права ключа на торговлю (не «только чтение»)",
+         lambda: lead.probe_trade_permission(int(cfg.get("leverage", 1))))
     for w in workers:
         inst = step(f"{w.symbol}: справочник", lambda w=w: None if w.instrument() else None)
         step(f"{w.symbol}: режим позиций One-Way",

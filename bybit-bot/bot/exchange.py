@@ -288,6 +288,25 @@ class Exchange:
                     "плечом; если это права ключа — пересоздайте ключ.",
                     self.symbol, leverage, msg.strip())
 
+    def probe_trade_permission(self, leverage: int) -> str:
+        """Есть ли у ключа право ЗАПИСИ — без ордеров и без изменений на счёте.
+
+        Просим биржу выставить то плечо, которое бот и так ставит при старте.
+        Ключ «только чтение» получает отказ 10005; ключ с правом записи — «плечо
+        не изменено» (110043) или успех. Чтение баланса эту разницу не показывает.
+        """
+        try:
+            self._call("set_leverage", category=self.category, symbol=self.symbol,
+                       buyLeverage=str(leverage), sellLeverage=str(leverage))
+            return "запись разрешена"
+        except Exception as exc:  # noqa: BLE001
+            msg = error_core(exc)
+            if "not modified" in msg or "110043" in msg or "110026" in msg:
+                return "запись разрешена"
+            raise RuntimeError(
+                "у ключа нет права торговать (в форме ключа стоит «Только чтение»?) — "
+                f"биржа ответила: {msg.strip()}") from exc
+
     # ------------------------------------------------------------- состояние
     def market_data(self, interval: str, bars: int = 200) -> MarketData:
         tick = first_or_fail(
