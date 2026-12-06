@@ -30,8 +30,8 @@ SYMBOLS = [
     "XLMUSDT", "HBARUSDT", "TONUSDT", "SEIUSDT", "TIAUSDT", "RUNEUSDT",
 ]
 WINDOW = 90                 # от максимума за сколько дней считаем падение
-HOLDS = (90, 180, 365)      # сколько дней держим
-COOLDOWN = 90               # после входа по монете новый не берём столько дней
+HOLDS = (14, 30, 90, 180, 365)      # сколько дней держим
+COOLDOWN = 30               # после входа по монете новый не берём столько дней
 
 
 def drop_from_high(closes: list[float], i: int, window: int = WINDOW) -> float:
