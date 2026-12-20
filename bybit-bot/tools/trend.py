@@ -14,7 +14,7 @@
   лонги обычно платят около того, шорты то получают, то платят;
 - свеча, задевшая и вход и выход, считается против нас.
 
-Запуск:  ./.venv/bin/python3 tools/trend.py [МОНЕТА ...]
+Запуск:  ./.venv/bin/python3 tools/trend.py [--enter=N --exit=M] [МОНЕТА ...]
          без аргументов — пять основных; иначе только перечисленные
 """
 from __future__ import annotations
@@ -72,14 +72,23 @@ def main() -> int:
     by_year: dict[int, float] = {}
     print(f"Дневные свечи, вся доступная история. Комиссия {FEE_BPS} bp/сторона, "
           f"фандинг {FUNDING_BPS_DAY} bp/день удержания\n")
-    symbols = [a.upper() for a in sys.argv[1:]] or SYMBOLS
+    enter_n, exit_n, symbols = 20, 10, []
+    for a in sys.argv[1:]:
+        if a.startswith("--enter="):
+            enter_n = int(a.split("=", 1)[1])
+        elif a.startswith("--exit="):
+            exit_n = int(a.split("=", 1)[1])
+        else:
+            symbols.append(a.upper())
+    symbols = symbols or SYMBOLS
+    print(f"Канал: вход по {enter_n}-дневному экстремуму, выход по {exit_n}-дневному\n")
     for sym in symbols:
         try:
             rows = fetch_klines(sym, "D", 3000, testnet=False)
         except Exception as exc:  # noqa: BLE001
             print(f"{sym}: история недоступна ({exc})")
             continue
-        trades = donchian(rows)
+        trades = donchian(rows, enter_n, exit_n)
         nets = [(g - 2 * fee - d * fund) * NOTIONAL for _, d, g, _ in trades]
         wins = [n for n in nets if n > 0]
         gross_loss = abs(sum(n for n in nets if n <= 0))
